@@ -1,0 +1,27 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MIT"
+
+[[mods]]
+modId = "mcpcraft"
+version = "${version}"
+displayName = "MCPCraft"
+${iconKey} = "assets/mcpcraft/icon.png"
+description = "An MCP server inside Minecraft: lets AI agents see, play and administer the game."
+
+[[mixins]]
+config = "mcpcraft.mixins.json"
+
+[[dependencies.mcpcraft]]
+modId = "neoforge"
+type = "required"
+versionRange = "[${neoforge},)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.mcpcraft]]
+modId = "minecraft"
+type = "required"
+versionRange = "[${minecraftFloor},${minecraft}]"
+ordering = "NONE"
+side = "BOTH"

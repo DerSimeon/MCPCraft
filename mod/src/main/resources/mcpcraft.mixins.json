@@ -1,0 +1,19 @@
+{
+  "required": true,
+  "package": "dev.mcpcraft.mixin",
+  "compatibilityLevel": "JAVA_${java}",
+  "mixins": [
+    "LivingEntityMixin",
+    "MinecraftServerMixin",
+    "PlayerListMixin",
+    "ServerLevelMixin",
+    "ServerPlayerMixin"
+  ],
+  "client": [
+    "ChatListenerMixin",
+    "ClientPacketListenerMixin",
+    "MinecraftMixin",
+    "MultiPlayerGameModeMixin"
+  ],
+  "injectors": { "defaultRequire": 1 }
+}

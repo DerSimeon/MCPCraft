@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCPCraft</title>
+<style>
+  :root { color-scheme: light dark; --line: light-dark(#c9c5bb, #45433d); --dim: light-dark(#5d5a52, #a5a196); }
+  body { margin: 0; padding: 12px; font: 14px/1.45 system-ui, sans-serif; background: light-dark(#f6f4ee, #1e1d1a); color: light-dark(#23211c, #ebe8df); }
+  header { display: flex; align-items: center; gap: 12px; }
+  h1 { font-size: 15px; margin: 0; flex: 1; }
+  button { font: inherit; font-weight: 700; color: #fff; background: #b3261e; border: 0; border-radius: 4px; padding: 8px 20px; cursor: pointer; }
+  button:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 12px 0; }
+  dt { color: var(--dim); } dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .columns { display: flex; flex-wrap: wrap; gap: 12px; }
+  section { flex: 1 1 220px; border-top: 1px solid var(--line); padding-top: 8px; min-width: 0; }
+  h2 { font-size: 12px; margin: 0 0 4px; color: var(--dim); }
+  pre { margin: 0; font: 12px/1.3 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #map { white-space: pre; overflow-x: auto; letter-spacing: .3em; }
+</style>
+</head>
+<body>
+<header><h1 id="title">Connecting…</h1><button id="stop" type="button">STOP</button></header>
+<p id="status" role="status"></p>
+<dl id="facts"></dl>
+<div class="columns">
+  <section><h2>Map</h2><pre id="map"></pre></section>
+  <section><h2>Job</h2><pre id="job"></pre></section>
+  <section><h2>Goals</h2><pre id="goals"></pre></section>
+</div>
+<script>
+  // JSON-RPC with the host over postMessage, as MCP Apps define it.
+  const waiting = new Map(); let last = 0;
+  const send = m => parent.postMessage({ jsonrpc: '2.0', ...m }, '*');
+  const request = (method, params) => new Promise((resolve, reject) => { waiting.set(++last, { resolve, reject }); send({ id: last, method, params }); });
+  const $ = id => document.getElementById(id);
+  addEventListener('message', ({ source, data }) => {
+    if (source !== parent || data?.jsonrpc !== '2.0') return;
+    if (data.method === 'ui/notifications/tool-result') show(data.params?.structuredContent);
+    else if (data.method && data.id !== undefined) send({ id: data.id, result: {} });
+    else if (waiting.has(data.id)) { const w = waiting.get(data.id); waiting.delete(data.id); data.error ? w.reject(new Error(data.error.message)) : w.resolve(data.result); }
+  });
+  // Text from the game is only ever set as text, never as markup.
+  function show(s) {
+    if (!s) return;
+    $('title').textContent = `Minecraft ${s.minecraft}`;
+    $('status').textContent = s.paused ? 'The AI is paused. Type /mcpcraft resume in the game to let it go on.' : '';
+    const p = s.player, facts = { World: s.world ?? 'none', FPS: s.fps };
+    if (p) Object.assign(facts, { Player: p.name, Position: `${p.pos.x} ${p.pos.y} ${p.pos.z}`, Health: `${Math.round(p.health)} / ${p.maxHealth}`, Food: `${p.food} / 20` });
+    $('facts').replaceChildren(...Object.entries(facts).flatMap(([k, v]) => { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = k; d.textContent = v; return [t, d]; }));
+    $('map').textContent = (s.map ?? []).join('\n') || 'Nothing mapped yet';
+    $('job').textContent = s.job ?? 'None'; $('goals').textContent = s.goals ?? 'None';
+  }
+  const call = name => request('tools/call', { name, arguments: {} });
+  $('stop').onclick = async () => { try { await call('dashboard_stop'); show((await call('dashboard_state')).structuredContent); } catch (e) { $('status').textContent = `STOP failed: ${e.message}. Type /mcpcraft pause in the game.`; } };
+  (async () => {
+    await request('ui/initialize', { protocolVersion: '2026-01-26', appInfo: { name: 'mcpcraft', version: '1' }, appCapabilities: {} });
+    send({ method: 'ui/notifications/initialized' });
+    new ResizeObserver(() => send({ method: 'ui/notifications/size-changed', params: { height: document.documentElement.scrollHeight } })).observe(document.body);
+    for (;;) {
+      try { show((await call('dashboard_state')).structuredContent); } catch (e) { $('status').textContent = `No answer from the game: ${e.message}`; }
+      await new Promise(r => setTimeout(r, 2000));
+    }
+  })();
+</script>
+</body>
+</html>

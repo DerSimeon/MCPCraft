@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "mcpcraft",
+  "version": "${version}",
+  "name": "MCPCraft",
+  "description": "An MCP server inside Minecraft: lets AI agents see, play and administer the game.",
+  "license": "MIT",
+  "icon": "assets/mcpcraft/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "server": ["dev.mcpcraft.fabric.FabricServer"],
+    "client": ["dev.mcpcraft.fabric.FabricClient"]
+  },
+  "mixins": ["mcpcraft.mixins.json"],
+  "depends": {
+    "fabricloader": ">=${fabricLoader}",
+    "minecraft": ">=${minecraftFloor} <=${minecraft}",
+    "java": ">=${java}"
+  }
+}

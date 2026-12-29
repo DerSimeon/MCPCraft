@@ -1,0 +1,48 @@
+# Only what differs from detekt's defaults.
+style:
+  OneTopLevelClassOrObjectPerFile:
+    active: true
+  # Tool descriptions are sentences, and tool schemas read best with one parameter group per line.
+  MaxLineLength:
+    active: false
+  # Coordinates, ticks, slot numbers and protocol codes are clearer in place.
+  MagicNumber:
+    active: false
+  # Guard clauses are preferred over nesting.
+  ReturnCount:
+    active: false
+  ThrowsCount:
+    active: false
+  LoopWithTooManyJumpStatements:
+    active: false
+  # "\n" in a joined string is not improved by a raw string.
+  StringShouldBeRawString:
+    active: false
+
+complexity:
+  # A register function lists its group's tools, and the planners are one algorithm each.
+  CyclomaticComplexMethod:
+    active: false
+  LongMethod:
+    active: true
+    excludes: ['**/*Tools.kt', '**/test/**']
+  TooManyFunctions:
+    active: false
+  ComplexCondition:
+    active: true
+    allowedConditions: 6
+
+exceptions:
+  # Tool calls, jobs and the server are boundaries: whatever fails there is reported, not thrown on.
+  TooGenericExceptionCaught:
+    active: false
+  # These are turned into an answer that says what went wrong.
+  SwallowedException:
+    active: true
+    ignoredExceptionTypes:
+      - 'InterruptedException'
+      - 'StackOverflowError'
+      - 'TimeoutException'
+      - 'ExecutionException'
+      - 'JsonParseException'
+      - 'NumberFormatException'
