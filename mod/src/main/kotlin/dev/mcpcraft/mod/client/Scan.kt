@@ -31,20 +31,23 @@ class Scan(val chunks: List<ChunkNote>, val places: Map<Place, String>, val foun
             val places = LinkedHashMap<Place, String>()
             val found = mutableListOf<Found>()
             val notable = HashMap<BlockState, Boolean>()
+            val all = Sight.unlimited
             for (cx in (center.x shr 4) - radius..(center.x shr 4) + radius) for (cz in (center.z shr 4) - radius..(center.z shr 4) + radius) {
                 val chunk = level.chunkSource.getChunk(cx, cz, ChunkStatus.FULL, false) as? LevelChunk ?: continue
                 if (chunk.isEmpty) continue
                 val counts = HashMap<String, Int>()
                 chunk.sections.forEachIndexed { i, section ->
                     if (section.hasOnlyAir()) return@forEachIndexed
-                    section.states.count { s, n -> if (s.`is`(BlockTags.LOGS) || s.id.endsWith("_ore") || s.id == "minecraft:ancient_debris") counts.merge(s.id, n, Int::plus) }
-                    val wanted = { s: BlockState -> notable.getOrPut(s) { s.id in find || PLACE.containsMatchIn(s.id) } }
+                    section.states.count { s, n -> if (s.`is`(BlockTags.LOGS) || all && ore(s)) counts.merge(s.id, n, Int::plus) }
+                    val wanted = { s: BlockState -> notable.getOrPut(s) { s.id in find || PLACE.containsMatchIn(s.id) || !all && ore(s) } }
                     if (!section.maybeHas(wanted)) return@forEachIndexed
                     val base = chunk.getSectionYFromSectionIndex(i) shl 4
                     for (y in 0..15) for (z in 0..15) for (x in 0..15) {
                         val s = section.getBlockState(x, y, z)
                         if (!wanted(s)) continue
                         val pos = BlockPos(cx * 16 + x, base + y, cz * 16 + z)
+                        if (!all && !Sight.sees(pos)) continue
+                        if (!all && ore(s)) counts.merge(s.id, 1, Int::plus)
                         if (s.id in find) found += Found(pos, s.id, exposed(level, pos))
                         if (PLACE.containsMatchIn(s.id) && places.size < MAX_PLACES) places[place(level, pos)] = s.id
                     }
@@ -55,6 +58,8 @@ class Scan(val chunks: List<ChunkNote>, val places: Map<Place, String>, val foun
         }
 
         fun place(level: Level, pos: BlockPos) = Place(level.id, pos.x.toDouble(), pos.y.toDouble(), pos.z.toDouble())
+
+        private fun ore(s: BlockState) = s.id.endsWith("_ore") || s.id == "minecraft:ancient_debris"
 
         private const val MAX_PLACES = 400
 

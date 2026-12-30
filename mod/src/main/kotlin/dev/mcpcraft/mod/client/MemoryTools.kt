@@ -39,7 +39,9 @@ fun observe(radius: Int, find: List<String> = emptyList()): Pair<Scan, String> {
     val memory = currentMemory()
     val (scan, at) = ClientGame.withPlayer { _, p -> Scan.around(p, radius, find.map(::fullId).toSet()) to p.here() }
     val fresh = memory.observeChunks(at.dim, scan.chunks)
-    val (added, gone) = memory.observePlaces(scan.places) { it.dim == at.dim && scan.covers(it) }
+    // Out of sight is not gone.
+    val inSight = ClientGame.withPlayer { _, _ -> memory.memories().mapNotNull { it.pos }.filter { it.dim == at.dim && scan.covers(it) && Sight.sees(BlockPos.containing(it.x, it.y, it.z)) }.toSet() }
+    val (added, gone) = memory.observePlaces(scan.places, inSight::contains)
     val ores = scan.chunks.flatMap { it.counts.entries }.groupingBy { it.key }.fold(0) { n, e -> n + e.value }
     return scan to listOfNotNull(
         "mapped ${scan.chunks.size} chunks ($fresh new) around ${at.text()} ${shortId(at.dim)}",
@@ -89,7 +91,7 @@ fun registerMemoryTools(tools: ToolRegistry) = tools.group("agent") {
             val find = a.strings("find").map(::fullId).toSet()
             val scan = Scan.around(p, radius / 16 + 1, find, 400)
             val near = { pos: BlockPos -> pos.closerToCenterThan(p.position(), radius.toDouble()) }
-            val lava = BlockPos.betweenClosed(p.blockPosition().offset(-6, -4, -6), p.blockPosition().offset(6, 3, 6)).filter { p.level().getFluidState(it).`is`(net.minecraft.tags.FluidTags.LAVA) }.map { it.immutable() }.minByOrNull { it.distSqr(p.blockPosition()) }
+            val lava = BlockPos.betweenClosed(p.blockPosition().offset(-6, -4, -6), p.blockPosition().offset(6, 3, 6)).filter { p.level().getFluidState(it).`is`(net.minecraft.tags.FluidTags.LAVA) && Sight.sees(it) }.map { it.immutable() }.minByOrNull { it.distSqr(p.blockPosition()) }
             listOfNotNull(
                 "at ${p.here().text()}, facing ${p.direction.getName()}, light ${p.level().getMaxLocalRawBrightness(p.blockPosition())}",
                 lava?.let { "danger: lava ${where(it, p.position(), yaw)}" },
@@ -143,12 +145,12 @@ fun registerMemoryTools(tools: ToolRegistry) = tools.group("agent") {
         val result = ClientGame.withPlayer { _, p ->
             memory.memories().filter { m -> m.block != null && m.pos != null && p.here().distance(m.pos!!) <= a.num("radius") }.map { m ->
                 val pos = BlockPos.containing(m.pos!!.x, m.pos!!.y, m.pos!!.z)
-                val now = if (p.level().isLoaded(pos)) (if (p.level().getBlockState(pos).id == m.block) "valid" else "gone") else null
+                val now = if (p.level().isLoaded(pos) && Sight.sees(pos)) (if (p.level().getBlockState(pos).id == m.block) "valid" else "gone") else null
                 if (now != null) memory.update(m.id) { status = now }
                 m to now
             }
         }
-        "${result.count { it.second == "valid" }} still there, ${result.count { it.second == "gone" }} gone, ${result.count { it.second == null }} not loaded" + result.filter { it.second == "gone" }.joinToString("") { "\ngone: ${line(it.first, null)}" }
+        "${result.count { it.second == "valid" }} still there, ${result.count { it.second == "gone" }} gone, ${result.count { it.second == null }} not loaded or out of sight" + result.filter { it.second == "gone" }.joinToString("") { "\ngone: ${line(it.first, null)}" }
     }
 
     goalTools()

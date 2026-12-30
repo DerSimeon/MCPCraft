@@ -35,12 +35,14 @@ object Body {
         Bot.startMining(p, pos, 1_200)
     }.get()
 
-    /** Walks over items lying within [radius] of [around]. Drops fall first and cannot be taken for half a second. */
-    fun pickUp(around: BlockPos, radius: Double) {
-        val end = System.currentTimeMillis() + 6_000
+    /** Walks over items lying within [radius] of [around], with [dig] through walls too. Drops fall first and cannot be taken for half a second. */
+    fun pickUp(around: BlockPos, radius: Double, dig: Boolean = false) {
+        val seconds = if (dig) 30 else 6
+        val end = System.currentTimeMillis() + seconds * 1000L
         while (System.currentTimeMillis() < end) {
             val drop = body { p -> p.level().getEntitiesOfClass(ItemEntity::class.java, AABB(around).inflate(radius)) { it.isAlive }.minByOrNull { it.distanceTo(p) }?.blockPosition()?.cell() } ?: break
-            walk(drop, 0.9, NavOptions(dig = false, pillar = false), seconds = 6)
+            // Digging to an item that cannot be reached would only make holes.
+            if (walk(drop, 0.9, NavOptions(dig = dig, pillar = false), seconds = seconds) != "reached" && dig) break
             Thread.sleep(200)
         }
         Thread.sleep(100) // the inventory follows the item's disappearance

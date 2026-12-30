@@ -23,6 +23,7 @@ import dev.mcpcraft.mod.id
 import dev.mcpcraft.mod.json
 import dev.mcpcraft.mod.level
 import dev.mcpcraft.mod.localPlayer
+import dev.mcpcraft.mod.mayKnow
 import dev.mcpcraft.mod.onLevel
 import dev.mcpcraft.mod.onServer
 import dev.mcpcraft.mod.run
@@ -61,6 +62,7 @@ fun registerWorldTools(tools: ToolRegistry) {
             onLevel(a.strOrNull("dimension")) { level ->
                 val pos = a.block()
                 level.requireLoaded(pos)
+                if (!mayKnow(pos)) fail("hidden", "The player cannot see that block from here, and this server does not allow the AI to know hidden blocks.")
                 val state = level.getBlockState(pos)
                 obj(
                     "pos" to pos.json(), "dimension" to level.id, "id" to state.id, "properties" to state.propertyMap(),
@@ -85,18 +87,20 @@ fun registerWorldTools(tools: ToolRegistry) {
                 val out = ArrayList<Any>()
                 var truncated = false
                 var unloaded = false
+                var hidden = false
                 for (pos in BlockPos.betweenClosed(min, max)) {
                     if (!level.isLoaded(pos)) { unloaded = true; continue }
                     val state = level.getBlockState(pos)
                     if (state.isAir && !a.bool("includeAir")) continue
+                    if (!mayKnow(pos)) { hidden = true; continue }
                     if (out.size == limit) { truncated = true; break }
                     out += obj("x" to pos.x, "y" to pos.y, "z" to pos.z, "id" to state.id, "state" to if (a.bool("includeState")) state.spec.toString() else null)
                 }
-                obj("dimension" to level.id, "count" to out.size, "truncated" to truncated, "partlyUnloaded" to unloaded, "blocks" to out)
+                obj("dimension" to level.id, "count" to out.size, "truncated" to truncated, "partlyUnloaded" to unloaded, "hiddenLeftOut" to hidden.takeIf { it }, "blocks" to out)
             }
         }
 
-        tool("find_blocks", READ, "Blocks with one of the given ids in a sphere around center, nearest first. Searches outward; after 250,000 positions it stops (truncated=true, searchedRadius says how far it got). Only loaded chunks.", {
+        tool("find_blocks", READ, "Blocks with one of the given ids in a sphere around center, nearest first. Searches outward; after 250,000 positions it stops (truncated=true, searchedRadius says how far it got). Only loaded chunks, and on someone else's server only blocks the player can see, unless it allows more.", {
             vec("center"); int("radius", 1..128)
             strings("blockIds", "E.g. [\"diamond_ore\", \"deepslate_diamond_ore\"].", size = 1..64)
             int("maxResults", 1..1024, default = 64); dimension()
@@ -116,7 +120,7 @@ fun registerWorldTools(tools: ToolRegistry) {
                         val d = Math.sqrt((x * x + y * y + z * z).toDouble())
                         m.set(center.x + x, center.y + y, center.z + z)
                         budget--
-                        if (d <= a.int("radius") && level.isLoaded(m) && level.getBlockState(m).block in wanted) found += d to m.immutable()
+                        if (d <= a.int("radius") && level.isLoaded(m) && level.getBlockState(m).block in wanted && mayKnow(m)) found += d to m.immutable()
                     }
                     reached = r
                 }
@@ -149,8 +153,10 @@ fun registerWorldTools(tools: ToolRegistry) {
                 val from = a.vec("origin")
                 val to = from.add(direction.normalize().scale(a.num("maxDistance")))
                 level.requireLoaded(BlockPos.containing(from))
+                if (!mayKnow(BlockPos.containing(from))) fail("hidden", "The player cannot see the origin from here, and this server does not allow the AI to know hidden blocks.")
                 val hit = level.clip(ClipContext(from, to, ClipContext.Block.OUTLINE, if (a.bool("includeFluids")) ClipContext.Fluid.ANY else ClipContext.Fluid.NONE, CollisionContext.empty()))
                 val block = hit.takeIf { it.type == HitResult.Type.BLOCK && level.isLoaded(it.blockPos) }
+                if (block != null && !mayKnow(block.blockPos)) fail("hidden", "The ray ends at a block the player cannot see from here.")
                 val end = block?.location ?: to
                 val entity = if (a.bool("includeEntities")) {
                     level.getEntities(null as Entity?, AABB(from, end).inflate(1.0)) { it.isPickable && !it.isSpectator && !it.boundingBox.contains(from) }

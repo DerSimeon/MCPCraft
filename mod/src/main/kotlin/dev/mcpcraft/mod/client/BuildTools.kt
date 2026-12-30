@@ -103,9 +103,12 @@ fun registerBuildTools(tools: ToolRegistry) = tools.group("agent") {
     }
 }
 
+private const val HIDDEN = "out of sight"
+
 private fun wrong(cells: Map<Cell, BlockSpec?>): List<Pair<Cell, String>> = ClientGame.withPlayer { _, p ->
     cells.mapNotNull { (cell, wanted) ->
         if (!p.level().isLoaded(cell.block())) return@mapNotNull cell to "not loaded"
+        if (!Sight.sees(cell.block())) return@mapNotNull cell to HIDDEN
         val now = p.level().getBlockState(cell.block())
         if (if (wanted == null) now.canBeReplaced() else wanted.matches(now.spec)) null else cell to "${now.spec} instead of ${wanted ?: "nothing"}"
     }
@@ -113,14 +116,14 @@ private fun wrong(cells: Map<Cell, BlockSpec?>): List<Pair<Cell, String>> = Clie
 
 private fun verify(plan: BuildPlan): String {
     val cells = plan.cells()
-    val problems = wrong(cells)
+    val (hidden, problems) = wrong(cells).partition { it.second == HIDDEN }
     val spots = plan.worldSpots()
     val unreachable = ClientGame.withPlayer { _, p ->
         val walker = NavPlanner(NavOptions(dig = false, pillar = false), NavView(p))
         spots.drop(1).filter { walker.findPath(spots[0].second, it.second, 0.9) == null }.map { it.first }
     }
     return buildList {
-        add("${plan.name}: ${cells.size - problems.size} of ${cells.size} cells right")
+        add("${plan.name}: ${cells.size - problems.size - hidden.size} of ${cells.size} cells right${if (hidden.isEmpty()) "" else ", ${hidden.size} out of sight"}")
         problems.take(20).forEach { (cell, text) -> add("  $cell: $text") }
         if (problems.size > 20) add("  +${problems.size - 20} more")
         if (spots.size > 1) add(if (unreachable.isEmpty()) "all spots are connected" else "cannot be walked to from ${spots[0].first}: ${unreachable.joinToString()}")
@@ -139,13 +142,15 @@ private fun placeBlocks(job: Job, plan: BuildPlan, end: Long) {
     val cells = plan.cells()
     // Torches, doors and the like hang on other blocks, so each pass may make the next one possible.
     var before = Int.MAX_VALUE
+    val tried = HashSet<Cell>()
     while (true) {
-        val todo = wrong(cells).map { it.first }.sortedWith(compareBy({ it.y }, { Body.body { p -> it.distance(Navigator.feet(p)) } }))
+        val todo = wrong(cells).filter { it.second != HIDDEN || it.first !in tried }.map { it.first }.sortedWith(compareBy({ it.y }, { Body.body { p -> it.distance(Navigator.feet(p)) } }))
         if (todo.isEmpty() || todo.size >= before) return
         before = todo.size
         todo.forEachIndexed { i, cell ->
             if (System.currentTimeMillis() > end) throw JobFailed("time ran out with ${todo.size - i} cells left")
             job.progress = "${todo.size - i} cells left"
+            tried += cell
             fix(cell, cells[cell])?.let { job.note("$cell: $it") }
         }
     }
@@ -154,9 +159,12 @@ private fun placeBlocks(job: Job, plan: BuildPlan, end: Long) {
 /** Makes one cell right; returns the problem when that failed. */
 private fun fix(cell: Cell, wanted: BlockSpec?): String? {
     val pos = cell.block()
-    val now = Body.body { p -> p.level().getBlockState(pos) }
-    if (wanted != null && wanted.matches(now.spec)) return null
+    val right = { Body.body { p -> Sight.sees(pos) && wanted != null && wanted.matches(p.level().getBlockState(pos).spec) } }
+    if (right()) return null
     if (!approach(cell, 0)) return "cannot get there"
+    if (Body.body { !Sight.sees(pos) }) return HIDDEN
+    if (right()) return null
+    val now = Body.body { p -> p.level().getBlockState(pos) }
     if (!now.canBeReplaced()) Body.dig(pos).let { if (it != "broken") return it }
     if (wanted == null) return null
     if (!Body.hold(BuildPlan.itemOf(wanted.id))) return "no ${wanted.id} left"

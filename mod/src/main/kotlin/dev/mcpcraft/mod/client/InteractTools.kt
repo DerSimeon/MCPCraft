@@ -21,6 +21,7 @@ import dev.mcpcraft.mod.level
 import dev.mcpcraft.mod.localPlayer
 import dev.mcpcraft.mod.id
 import dev.mcpcraft.mod.json
+import dev.mcpcraft.mod.mayKnow
 import dev.mcpcraft.mod.onLevel
 import dev.mcpcraft.mod.onServer
 import dev.mcpcraft.mod.spec
@@ -34,12 +35,16 @@ import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
+import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.EntityHitResult
 import net.minecraft.world.phys.Vec3
 import java.util.concurrent.TimeUnit
 
 private const val SERVER_WAIT_MS = 1_000L
+
+/** What is at [pos] now, or null when the AI may not know. */
+private fun known(pos: BlockPos, text: (BlockState) -> String): String? = onLevel(null) { level -> if (mayKnow(pos)) text(level.getBlockState(pos)) else null }
 
 fun registerInteractTools(tools: ToolRegistry) = tools.group("interact") {
     tool("break_block", OVERWRITE, "Breaks a block in reach. survival mines it like a player and waits for the result (broken, out_of_reach, timeout, cancelled). instant breaks it at once: in creative, or with the server's help in singleplayer when enableWorldWrite is on.", {
@@ -55,14 +60,14 @@ fun registerInteractTools(tools: ToolRegistry) = tools.group("interact") {
                 onServer { s -> s.level(null).destroyBlock(pos, true, s.localPlayer()) }
             }
             val gone = waitFor(SERVER_WAIT_MS) { onLevel(null) { it.getBlockState(pos).isAir } }
-            obj("result" to if (gone) "broken" else "not_broken", "block" to onLevel(null) { it.getBlockState(pos).id })
+            obj("result" to if (gone) "broken" else "not_broken", "block" to known(pos) { it.id })
         } else {
             val before = onLevel(null) { it.getBlockState(pos).block }
             val mining = ClientGame.act { _, p -> Bot.startMining(p, pos, a.int("timeoutSeconds") * 20) }
             var result = mining.get(a.int("timeoutSeconds") + 5L, TimeUnit.SECONDS)
             // The client predicts the break; a protected area or lag shows only on the server.
             if (result == "broken" && !waitFor(SERVER_WAIT_MS) { onLevel(null) { it.getBlockState(pos).block != before } }) result = "refused_by_server"
-            obj("result" to result, "block" to onLevel(null) { it.getBlockState(pos).id })
+            obj("result" to result, "block" to known(pos) { it.id })
         }
     }
 
@@ -78,7 +83,7 @@ fun registerInteractTools(tools: ToolRegistry) = tools.group("interact") {
         }
         val result = ClientGame.act { mc, p -> clickBlock(mc, p, BlockHitResult(Vec3.atCenterOf(against).relative(face, 0.5), face, against, false)) }
         val placed = waitFor(SERVER_WAIT_MS) { onLevel(null) { it.getBlockState(target) != before } }
-        obj("placed" to placed, "clientResult" to name(result), "pos" to target.json(), "state" to onLevel(null) { it.getBlockState(target).spec.toString() })
+        obj("placed" to placed, "clientResult" to name(result), "pos" to target.json(), "state" to known(target) { it.spec.toString() })
     }
 
     tool("place_block_at", WRITE, "Puts the held block INTO a cell with the properties you ask for (facing, half, axis, type and so on), choosing the click and view itself. Properties left out are free. Problems: OCCUPIED, NO_SUPPORT (nothing beside the cell), OUT_OF_REACH, CANNOT_PLACE, NO_CLICK_GIVES_THAT_STATE with the states reachable from here.", {

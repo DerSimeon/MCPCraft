@@ -56,7 +56,7 @@ fun registerJobTools(tools: ToolRegistry) = tools.group("agent") {
 
     tool("collect_blocks", OVERWRITE, "Finds, mines and picks up blocks as a job, with the best tool in the hotbar. Give every variant, e.g. iron_ore and deepslate_iron_ore.", {
         strings("blocks", size = 1..32); int("count", 1..256); int("radius", 8..128, default = 48); int("maxSeconds", 10..1800, default = 300)
-        bool("dig", "Tunnel to buried blocks.", default = true); waitOption()
+        bool("dig", "Tunnel to buried blocks. On someone else's server only visible blocks are found, unless it allows more.", default = true); waitOption()
     }) { a ->
         val ids = a.strings("blocks").map(::fullId).toSet().onEach { dev.mcpcraft.mod.tools.block(it) }
         startJob("collect_blocks", "${a.int("count")} ${ids.joinToString(transform = ::shortId)}", a) { job -> collect(job, ids, a.int("count"), a.int("radius"), a.int("maxSeconds"), a.bool("dig")) }
@@ -126,14 +126,14 @@ private fun collect(job: Job, ids: Set<String>, count: Int, radius: Int, maxSeco
         job.progress = "$broken of $count mined"
         val target = Body.body { p ->
             Scan.around(p, radius / 16 + 1, ids, 256).found.firstOrNull { it.pos !in skipped && (dig || it.exposed) && it.pos.closerToCenterThan(p.position(), radius.toDouble()) }?.pos
-        } ?: if (broken == 0) throw JobFailed("no reachable ${ids.joinToString(transform = ::shortId)} within $radius blocks; explore first") else return "only $broken of $count found, gained ${itemsText(gained())}"
+        } ?: if (broken == 0) throw JobFailed("no reachable ${ids.joinToString(transform = ::shortId)} within $radius blocks${if (Sight.unlimited) "" else " in sight; this server does not allow finding hidden ones"}; explore first") else return "only $broken of $count found, gained ${itemsText(gained())}"
         val inReach = { Body.body { p -> p.isWithinBlockInteractionRange(target, -0.3) } }
         if (!inReach()) Body.walk(target.cell(), 3.0, NavOptions(dig = dig), seconds = 90)
         val result = if (inReach()) Body.dig(target) else "out_of_reach"
         if (result == "broken") {
             broken++
             Thread.sleep(300) // drops need a moment to appear
-            Body.pickUp(target, 4.0)
+            Body.pickUp(target, 4.0, dig)
         } else {
             skipped += target
             job.note("skipped ${target.toShortString()}: $result")
