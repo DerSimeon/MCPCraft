@@ -159,7 +159,7 @@ fun registerWorldTools(tools: ToolRegistry) {
                 if (block != null && !mayKnow(block.blockPos)) fail("hidden", "The ray ends at a block the player cannot see from here.")
                 val end = block?.location ?: to
                 val entity = if (a.bool("includeEntities")) {
-                    level.getEntities(null as Entity?, AABB(from, end).inflate(1.0)) { it.isPickable && !it.isSpectator && !it.boundingBox.contains(from) }
+                    level.getEntities(null as Entity?, AABB(from, end).inflate(1.0)) { it.isPickable && !it.isSpectator && mayKnow(it) && !it.boundingBox.contains(from) }
                         .mapNotNull { e -> e.boundingBox.inflate(e.pickRadius.toDouble()).clip(from, end).orElse(null)?.let { e to it } }
                         .minByOrNull { it.second.distanceToSqr(from) }
                 } else null
@@ -177,11 +177,11 @@ fun registerWorldTools(tools: ToolRegistry) {
             bool("includePlayers", default = true); bool("onlyLiving", default = false); int("maxResults", 1..1000, default = 100); dimension()
         }, untrusted = true) { a ->
             onLevel(a.strOrNull("dimension")) { level ->
-                val center = a.childOrNull("center")?.vec() ?: level.players().singleOrNull()?.position() ?: Vec3.atCenterOf(level.respawnData.pos())
+                val center = a.childOrNull("center")?.vec() ?: level.players().find { it.uuid == McpCraft.client?.playerId }?.position() ?: level.players().singleOrNull()?.position() ?: Vec3.atCenterOf(level.respawnData.pos())
                 val radius = a.num("radius")
                 val types = a.strings("types").map(::fullId).toSet()
                 val found = level.getEntities(null as Entity?, AABB.ofSize(center, radius * 2, radius * 2, radius * 2)) { e ->
-                    e.position().distanceTo(center) <= radius && (types.isEmpty() || e.typeId in types) && (a.bool("includePlayers") || e !is Player) && (!a.bool("onlyLiving") || e is LivingEntity)
+                    mayKnow(e) && e.position().distanceTo(center) <= radius && (types.isEmpty() || e.typeId in types) && (a.bool("includePlayers") || e !is Player) && (!a.bool("onlyLiving") || e is LivingEntity)
                 }.sortedBy { it.position().distanceToSqr(center) }
                 obj("dimension" to level.id, "center" to center.json(), "total" to found.size, "entities" to found.take(a.int("maxResults")).map { it.json(center) })
             }
@@ -200,7 +200,7 @@ fun registerWorldTools(tools: ToolRegistry) {
                 )
                 more.entrySet().forEach { (k, v) -> add(k, v) }
             }
-            if (McpCraft.server != null) onServer { details(it.entity(id)) } else onLevel(null) { details(it.getEntity(id) ?: notFound("No loaded entity $id.")) }
+            if (McpCraft.server != null) onServer { details(it.entity(id)) } else onLevel(null) { details(it.getEntity(id)?.takeIf(::mayKnow) ?: notFound("No loaded entity $id.")) }
         }
     }
 

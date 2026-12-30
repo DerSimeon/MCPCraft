@@ -45,7 +45,11 @@ Minecraft 1.21.11 needs Java 21, and 26.1 and newer need Java 25.
 
 **On a server that isn't yours, ask first.** The AI acts on its own, which many servers count as cheating.
 
-**No X-ray without the server's permission.** On someone else's server the AI only learns about blocks you could see from where you stand. A server can allow more with a data pack that has one file, `data/mcpcraft/tags/block/allow_hidden_blocks.json`, containing `{"values": ["minecraft:stone"]}`. It doesn't need the mod for that.
+**No X-ray and no PvP without the server's permission.** On someone else's server the AI only learns about blocks, mobs and players you could see from where you stand, and it can't fight or aim at players. A server can allow each of these with a data pack. It doesn't need the mod for that. The files go into `data/mcpcraft/tags/block` and each contains `{"values": ["minecraft:stone"]}`:
+
+- `allow_hidden_blocks.json`
+- `allow_hidden_entities.json`
+- `allow_pvp.json`
 
 ## Where it runs
 

@@ -64,8 +64,8 @@ developer tools and supervised actions are off until you turn them on.
 in `config/mcpcraft.json` first. All switches are in [docs/tools.md](docs/tools.md#settings).
 
 On a server that isn't yours, ask before you connect an AI. It acts on its own, which many servers count as cheating.
-The AI only learns about blocks you could see from where you stand, so it can't find ores inside a mountain. A server can
-[allow hidden blocks](docs/tools.md#hidden-blocks-on-servers) with a small data pack.
+There the AI only learns about blocks, mobs and players you could see from where you stand, and it can't fight players.
+A server can [allow more](docs/tools.md#on-someone-elses-server) with a small data pack.
 
 ## Building it yourself
 

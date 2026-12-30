@@ -35,6 +35,7 @@ import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
+import net.minecraft.world.entity.player.Player
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.EntityHitResult
@@ -92,6 +93,7 @@ fun registerInteractTools(tools: ToolRegistry) = tools.group("interact") {
 
     tool("use_item", ACT, "Right-clicks like the use key: the entity or block under the crosshair first, else the held item by itself.") {
         ClientGame.act { mc, p ->
+            Sight.requireNoRangedWeapon(p)
             val hit = mc.hitResult
             var target = "air"
             var result: InteractionResult = InteractionResult.PASS
@@ -161,7 +163,8 @@ private fun clickBlock(mc: Minecraft, p: LocalPlayer, hit: BlockHitResult): Inte
     mc.gameMode!!.useItemOn(p, InteractionHand.MAIN_HAND, hit).also { if (it.consumesAction()) p.swingUse() }
 
 private fun reach(p: LocalPlayer, id: String): Entity {
-    val e = p.level().getEntity(uuid(id)) ?: notFound("No loaded entity $id.")
+    val e = p.level().getEntity(uuid(id))?.takeIf(Sight::sees) ?: notFound("No loaded entity $id.")
+    if (e is Player && !Sight.pvp) Sight.noPvp("Attacking or clicking other players")
     if (e === p) badRequest("That is your own player.")
     if (!p.isWithinEntityInteractionRange(e, 0.0)) fail("out_of_reach", "The ${e.typeId} is %.1f blocks away; move closer.".format(java.util.Locale.ROOT, e.distanceTo(p)))
     return e

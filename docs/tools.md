@@ -20,15 +20,23 @@ Each group of tools has a switch in `config/mcpcraft.json`. Restart the game aft
 
 `supervisedWorlds` lists the save folders `supervised_enter_world` may open, `supervisedCommands` the commands `supervised_command` may run.
 
-## Hidden blocks on servers
+## On someone else's server
 
-Minecraft sends your client every block in the loaded chunks, also those inside a mountain. In singleplayer the AI can use
-all of them. On a server that isn't yours it only gets blocks you could see from where you stand, up to 64 blocks away.
-`collect_blocks`, `find_blocks`, `observe`, building and scripts all follow this, and `get_status` shows it as `hiddenBlocks`.
+Minecraft sends your client every block, mob and player nearby, also those behind walls. In singleplayer the AI can use all
+of it. On a server that isn't yours, three things are off until the server allows them:
 
-If you run a server and want to allow more, copy
-[`server-datapack/mcpcraft-allow-hidden-blocks`](../server-datapack/mcpcraft-allow-hidden-blocks) into `world/datapacks` and
-run `/reload`. The server doesn't need MCPCraft for this. To take it back, delete the folder and run `/reload` again.
+| Tag | What it allows | Without it |
+|---|---|---|
+| `allow_hidden_blocks` | blocks you can't see | only blocks you could see from where you stand, up to 64 blocks away |
+| `allow_hidden_entities` | mobs, players and items behind walls, invisible ones too | only those in your line of sight |
+| `allow_pvp` | fighting players | no attacking, clicking or aiming at players, no bows, spears or things to throw, no `attack` and `use` keys in `run_sequence` |
+
+All tools and scripts follow this. `get_status` shows it as `hiddenBlocks`, `hiddenEntities` and `pvp`. Fighting mobs in
+sight with `attack_entity` always works.
+
+If you run a server and want to allow more, copy [`server-datapack/mcpcraft-allow`](../server-datapack/mcpcraft-allow) into
+`world/datapacks`, delete the files in `data/mcpcraft/tags/block` for what you don't want to allow, and run `/reload`. The
+server doesn't need MCPCraft for this. To take it back, delete the folder and run `/reload` again.
 
 The path planner still sees all loaded blocks, so that it doesn't dig into lava. It never tells the AI about them.
 

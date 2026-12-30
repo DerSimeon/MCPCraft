@@ -14,6 +14,7 @@ import dev.mcpcraft.mod.id
 import net.minecraft.client.Minecraft
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.BlockPos
+import net.minecraft.world.entity.Entity
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.storage.LevelResource
 import java.util.UUID
@@ -39,6 +40,7 @@ object ClientGame : ClientSide {
     }
 
     override fun sees(pos: BlockPos) = Sight.sees(pos)
+    override fun sees(entity: Entity) = Sight.sees(entity)
 
     override fun register(tools: ToolRegistry) {
         registerSelfTools(tools)
@@ -94,6 +96,8 @@ object ClientGame : ClientSide {
     override fun status(): JsonObject = obj(
         "world" to worldId, "dimension" to level?.id, "aiPaused" to paused,
         "hiddenBlocks" to if (level == null) null else if (Sight.unlimited) "allowed" else "only visible blocks: this server does not allow more",
+        "hiddenEntities" to if (level == null) null else if (Sight.allEntities) "allowed" else "only visible mobs, players and items: this server does not allow more",
+        "pvp" to if (level == null) null else if (Sight.pvp) "allowed" else "not allowed by this server",
         "screen" to thread?.openScreen?.let { it.title.string.ifEmpty { it.javaClass.simpleName } },
         "job" to McpCraft.jobs.running?.let { "#${it.id} ${it.kind}" },
     )

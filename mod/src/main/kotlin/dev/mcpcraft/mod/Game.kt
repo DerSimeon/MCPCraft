@@ -82,6 +82,9 @@ fun <T> onLevel(dimension: String?, body: (Level) -> T): T {
 /** Whether the AI may know the block at [pos]: on someone else's server only what the player can see. On [onLevel]'s thread. */
 fun mayKnow(pos: BlockPos): Boolean = McpCraft.server != null || McpCraft.client?.sees(pos) != false
 
+/** The same for an entity. */
+fun mayKnow(entity: Entity): Boolean = McpCraft.server != null || McpCraft.client?.sees(entity) != false
+
 /** The named dimension, else the local player's, else the overworld. */
 fun MinecraftServer.level(dimension: String?): ServerLevel =
     if (dimension != null) allLevels.find { it.id == fullId(dimension) } ?: notFound("No dimension $dimension. There are ${allLevels.joinToString { it.id }}.")

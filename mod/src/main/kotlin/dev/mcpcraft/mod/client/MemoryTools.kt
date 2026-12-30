@@ -86,7 +86,7 @@ fun registerMemoryTools(tools: ToolRegistry) = tools.group("agent") {
         ClientGame.withPlayer { _, p ->
             val limit = a.int("limit")
             val yaw = p.yRot.toDouble()
-            val entities = p.level().getEntities(p, p.boundingBox.inflate(radius.toDouble())) { it.isAlive }.sortedBy { it.distanceTo(p) }
+            val entities = p.level().getEntities(p, p.boundingBox.inflate(radius.toDouble())) { it.isAlive && Sight.sees(it) }.sortedBy { it.distanceTo(p) }
             fun section(title: String, lines: List<String>) = if (lines.isEmpty()) null else "$title:\n${lines.take(limit).joinToString("\n") { "  $it" }}"
             val find = a.strings("find").map(::fullId).toSet()
             val scan = Scan.around(p, radius / 16 + 1, find, 400)

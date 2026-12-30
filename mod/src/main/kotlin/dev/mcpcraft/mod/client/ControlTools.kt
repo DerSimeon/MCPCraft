@@ -11,6 +11,7 @@ import dev.mcpcraft.mod.compat.swingUse
 import dev.mcpcraft.mod.id
 import dev.mcpcraft.mod.vec
 import net.minecraft.world.InteractionHand
+import net.minecraft.world.phys.Vec3
 
 private val MOVES = arrayOf("forward", "back", "left", "right", "jump", "sneak", "sprint")
 private const val FOREVER = Int.MAX_VALUE
@@ -38,13 +39,17 @@ fun registerControlTools(tools: ToolRegistry) = tools.group("control") {
         number("yaw", optional = true); number("pitch", -90.0..90.0, optional = true); number("deltaYaw", optional = true); number("deltaPitch", optional = true)
     }) { a ->
         ClientGame.act { _, p ->
-            Bot.look(p, ((a.numOrNull("yaw") ?: p.yRot.toDouble()) + (a.numOrNull("deltaYaw") ?: 0.0)).toFloat(), ((a.numOrNull("pitch") ?: p.xRot.toDouble()) + (a.numOrNull("deltaPitch") ?: 0.0)).toFloat())
+            val yaw = ((a.numOrNull("yaw") ?: p.yRot.toDouble()) + (a.numOrNull("deltaYaw") ?: 0.0)).toFloat()
+            val pitch = ((a.numOrNull("pitch") ?: p.xRot.toDouble()) + (a.numOrNull("deltaPitch") ?: 0.0)).toFloat().coerceIn(-90f, 90f)
+            Sight.requireNoAim(p, Vec3.directionFromRotation(pitch, yaw))
+            Bot.look(p, yaw, pitch)
             obj("yaw" to p.yRot, "pitch" to p.xRot)
         }
     }
 
     tool("look_at", STEER, "Turns to face a point.", { position() }) { a ->
         ClientGame.act { _, p ->
+            Sight.requireNoAim(p, a.vec().subtract(p.eyePosition))
             Bot.lookAt(p, a.vec())
             obj("yaw" to p.yRot, "pitch" to p.xRot)
         }
@@ -57,6 +62,7 @@ fun registerControlTools(tools: ToolRegistry) = tools.group("control") {
 
     tool("start_using_item", STEER, "Holds the use key with the held item: eat, drink, draw a bow, raise a shield. Goes on until stop_using_item.") {
         ClientGame.act { mc, p ->
+            Sight.requireNoRangedWeapon(p)
             Bot.hold(mc.options.keyUse, FOREVER)
             if (mc.gameMode!!.useItem(p, InteractionHand.MAIN_HAND).consumesAction() && !p.isUsingItem) p.swingUse()
         }
@@ -87,6 +93,8 @@ fun registerControlTools(tools: ToolRegistry) = tools.group("control") {
                 val wait = s.intOrNull("waitTicks")
                 val input = s.strOrNull("input")
                 if ((wait == null) == (input == null)) badRequest("Each step has either input or waitTicks.")
+                // These keys hit whatever is in front, players too.
+                if (input in setOf("attack", "use") && !Sight.pvp) Sight.noPvp("The $input key (use break_block, use_item or attack_entity instead)")
                 if (input == null) return@flatMap listOf(InputSequence.Step("wait", null, false, wait!!))
                 val key = InputSequence.key(mc, input)
                 fun press(down: Boolean) = InputSequence.Step(input, key, down, 0)

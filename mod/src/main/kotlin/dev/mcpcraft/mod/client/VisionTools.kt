@@ -76,7 +76,7 @@ fun registerVisionTools(tools: ToolRegistry) = tools.group("vision") {
             val entities = p.level().getEntities(p, p.boundingBox.inflate(a.num("maxDistance"))) { inView(p, it, wide) }.sortedBy { it.distanceTo(p) }
             obj(
                 "pos" to p.position().json(), "yaw" to p.yRot, "pitch" to p.xRot,
-                "crosshair" to (mc.crosshairPickEntity?.json(p.eyePosition) ?: (crosshair as? net.minecraft.world.phys.BlockHitResult)?.takeIf { it.type == HitResult.Type.BLOCK }?.let { obj("block" to p.level().getBlockState(it.blockPos).id, "pos" to it.blockPos.json(), "face" to it.direction.name.lowercase()) }),
+                "crosshair" to (mc.crosshairPickEntity?.takeIf(Sight::sees)?.json(p.eyePosition) ?: (crosshair as? net.minecraft.world.phys.BlockHitResult)?.takeIf { it.type == HitResult.Type.BLOCK }?.let { obj("block" to p.level().getBlockState(it.blockPos).id, "pos" to it.blockPos.json(), "face" to it.direction.name.lowercase()) }),
                 "rays" to rows, "raysNote" to "Rows top to bottom, columns left to right: block@distance, - for nothing.",
                 "entities" to entities.take(30).map { e -> e.json(p.position()).apply { addProperty("where", relativeTo(p.yRot.toDouble(), e.x - p.x, e.y - p.y, e.z - p.z)) } },
             )
@@ -86,7 +86,7 @@ fun registerVisionTools(tools: ToolRegistry) = tools.group("vision") {
 
 private fun inView(p: LocalPlayer, e: Entity, angle: Double): Boolean {
     val to = e.boundingBox.center.subtract(p.eyePosition).normalize()
-    return p.lookAngle.dot(to) > Math.cos(Math.toRadians(angle / 2)) && p.hasLineOfSight(e)
+    return p.lookAngle.dot(to) > Math.cos(Math.toRadians(angle / 2)) && p.hasLineOfSight(e) && Sight.sees(e)
 }
 
 private fun marks(mc: Minecraft, p: LocalPlayer): List<Mark> = p.level().getEntities(p, p.boundingBox.inflate(48.0)) { it is LivingEntity && inView(p, it, 150.0) }
